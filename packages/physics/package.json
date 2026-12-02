@@ -1,0 +1,8 @@
+{
+  "name": "@billiards/physics",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@billiards/domain": "*", "@dimforge/rapier2d-compat": "0.14.0" }
+}

@@ -1,0 +1,6 @@
+# Cloudflare Pages 只部署 apps/web/dist；不会启动 Node.js 或 WebSocket 服务。
+# Dashboard 构建命令：npm ci && npm run build:web
+# 输出目录：apps/web/dist；环境：NODE_VERSION=22，VITE_BASE_PATH=/
+name = "web-billiards"
+pages_build_output_dir = "apps/web/dist"
+compatibility_date = "2026-01-01"

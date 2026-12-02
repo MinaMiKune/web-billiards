@@ -1,0 +1,30 @@
+{
+  "name": "web-billiards",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev:web": "npm run dev --workspace @billiards/web",
+    "dev:server": "npm run dev --workspace @billiards/lan-server",
+    "build:web": "npm run build --workspace @billiards/web",
+    "build:server": "npm run build --workspace @billiards/lan-server",
+    "build": "npm run build:web && npm run build:server",
+    "start:server": "npm run start --workspace @billiards/lan-server",
+    "test": "vitest run --passWithNoTests",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.10.2",
+    "eslint": "^9.17.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1",
+    "vitest": "^2.1.8"
+  }
+}

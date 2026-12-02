@@ -1,0 +1,109 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build, deploy and smoke check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22 with npm cache
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Calculate Vite base path from repository name
+        shell: bash
+        run: |
+          repository_name="${GITHUB_REPOSITORY#*/}"
+          repository_owner="${GITHUB_REPOSITORY%/*}"
+          if [[ "${repository_name,,}" == "${repository_owner,,}.github.io" ]]; then
+            base_path="/"
+          else
+            base_path="/${repository_name}/"
+          fi
+          echo "VITE_BASE_PATH=${base_path}" >> "$GITHUB_ENV"
+          echo "Using VITE_BASE_PATH=${base_path}"
+
+      - name: Build static web application
+        run: npm run build:web
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Smoke check deployed HTML and one hashed asset
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          node --input-type=module <<'NODE'
+          const baseUrl = process.env.PAGES_URL;
+          if (!baseUrl) throw new Error("deploy-pages did not return page_url");
+
+          const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          async function fetchWhenReady(url) {
+            let lastError;
+            for (let attempt = 1; attempt <= 12; attempt += 1) {
+              try {
+                const response = await fetch(url, {
+                  redirect: "follow",
+                  signal: AbortSignal.timeout(15000)
+                });
+                if (response.ok) return response;
+                lastError = new Error(`${response.status} ${response.statusText}: ${url}`);
+              } catch (error) {
+                lastError = error;
+              }
+              if (attempt < 12) await delay(5000);
+            }
+            throw lastError;
+          }
+
+          const page = await fetchWhenReady(baseUrl);
+          const html = await page.text();
+          if (!/<!doctype\s+html|<html[\s>]/i.test(html)) {
+            throw new Error("Pages response is not an HTML document");
+          }
+
+          const asset = html.match(/(?:src|href)=["']([^"']+\.(?:js|css)(?:\?[^"']*)?)["']/i);
+          if (!asset) throw new Error("No built JavaScript or CSS asset found in HTML");
+
+          const assetUrl = new URL(asset[1], page.url).href;
+          const assetResponse = await fetchWhenReady(assetUrl);
+          const bytes = await assetResponse.arrayBuffer();
+          if (bytes.byteLength === 0) throw new Error(`Empty asset: ${assetUrl}`);
+          console.log(`Smoke check passed: ${page.url} and ${assetUrl}`);
+          NODE

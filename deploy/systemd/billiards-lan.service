@@ -1,0 +1,39 @@
+[Unit]
+Description=Web Billiards LAN Server
+After=network.target
+
+[Service]
+Type=simple
+User=billiards
+Group=billiards
+WorkingDirectory=/opt/billiards
+
+# 示例路径必须指向 Node.js 22；部署前用 command -v node 确认。
+ExecStart=/usr/bin/node /opt/billiards/apps/lan-server/dist/index.js
+EnvironmentFile=/etc/billiards/billiards.env
+
+# 仅运行一个前台进程，不要在 ExecStart 中使用 &、fork 或重复启动脚本。
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=20s
+KillSignal=SIGTERM
+
+# 最小权限：静态目录只读，只有 DATA_DIR 可写。
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+StateDirectory=billiards
+StateDirectoryMode=0750
+ReadWritePaths=/var/lib/billiards
+
+[Install]
+WantedBy=multi-user.target
