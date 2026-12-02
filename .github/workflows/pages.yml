@@ -35,9 +35,11 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install locked dependencies
-        # npm ci may skip platform-specific optional deps (rollup native binary);
-        # npm install repairs them while still honoring package-lock.json.
-        run: npm ci || npm install --no-audit --no-fund
+        # npm ci may skip platform-specific optional deps (rollup native binary).
+        # Explicitly install the current-platform Rollup binding afterwards.
+        run: |
+          npm ci
+          npm install --no-save --no-audit --no-fund @rollup/rollup-linux-x64-gnu
 
       - name: Calculate Vite base path from repository name
         shell: bash

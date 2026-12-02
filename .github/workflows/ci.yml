@@ -25,9 +25,11 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install locked dependencies
-        # npm ci may skip platform-specific optional deps (rollup native binary);
-        # npm install repairs them while still honoring package-lock.json.
-        run: npm ci || npm install --no-audit --no-fund
+        # npm ci may skip platform-specific optional deps (rollup native binary).
+        # Explicitly install the current-platform Rollup binding afterwards.
+        run: |
+          npm ci
+          npm install --no-save --no-audit --no-fund @rollup/rollup-linux-x64-gnu
 
       - name: Typecheck
         run: npm run typecheck
@@ -60,9 +62,11 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install locked dependencies
-        # npm ci may skip platform-specific optional deps (rollup native binary);
-        # npm install repairs them while still honoring package-lock.json.
-        run: npm ci || npm install --no-audit --no-fund
+        # npm ci may skip platform-specific optional deps (rollup native binary).
+        # Explicitly install the current-platform Rollup binding afterwards.
+        run: |
+          npm ci
+          npm install --no-save --no-audit --no-fund @rollup/rollup-linux-x64-gnu
 
       # 为 webServer 使用静态产物或服务产物的配置准备好构建结果。
       - name: Build application
