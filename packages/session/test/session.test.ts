@@ -69,6 +69,23 @@ describe("AuthoritativeSession", () => {
     expect(events.some((event) => event.type === "shotSettled")).toBe(true);
   });
 
+  it("exposes live ball motion in snapshots while a shot is traveling", async () => {
+    const session = await create();
+    const cueStart = session.getSnapshot().state.balls.find((ball) => ball.id === 0)!.position.x;
+    session.dispatch("p1", { type: "shoot", angle: 0, power: 0.8 });
+    session.advance(FIXED_DT);
+    let cueDuringShot = cueStart;
+    for (let index = 0; index < 8; index += 1) {
+      session.advance(FIXED_DT);
+      cueDuringShot = session.getSnapshot().state.balls.find((ball) => ball.id === 0)!.position.x;
+      if (cueDuringShot !== cueStart) break;
+    }
+    expect(session.getSnapshot().state.phase).toBe("shooting");
+    expect(cueDuringShot).toBeGreaterThan(cueStart);
+    const movingVelocity = session.getSnapshot().state.balls.find((ball) => ball.id === 0)!.velocity.x;
+    expect(movingVelocity).toBeGreaterThan(0);
+  });
+
   it("pauses and resumes without advancing physics", async () => {
     const session = await create();
     session.dispatch("p1", { type: "shoot", angle: 0, power: 0.5 });

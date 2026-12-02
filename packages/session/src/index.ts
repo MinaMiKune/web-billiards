@@ -69,9 +69,15 @@ export class AuthoritativeSession {
   }
 
   getSnapshot(): GameSnapshot {
+    const state = this.state;
+    // 击球过程中规则状态刻意保留开球前球位（ShotContext 已冻结），
+    // 但渲染器需要看到运动中的球，因此快照暴露实时物理位置。
+    if (state.phase === "shooting" && !this.closed) {
+      state.balls = this.physics.balls;
+    }
     return {
       version: 1,
-      state: this.state,
+      state,
       physicsTick: this.physics.physicsTick,
       rngState: this.rngState
     };

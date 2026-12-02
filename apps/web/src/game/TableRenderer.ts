@@ -47,6 +47,8 @@ export class TableRenderer {
   private readonly mainLight: THREE.DirectionalLight;
   private snapshot: GameSnapshot | null = null;
   private renderState: TableRenderState = { angle: 0, power: 0, canAim: false };
+  private strikeAt = 0;
+  private wasShooting = false;
   private quality: RenderQuality = "high";
   private preference: QualityPreference = "auto";
   private frameTime = 0;
@@ -130,6 +132,9 @@ export class TableRenderer {
     this.snapshot = snapshot;
     this.renderState = { ...renderState };
     const now = performance.now();
+    const shooting = snapshot.state.phase === "shooting";
+    if (shooting && !this.wasShooting) this.strikeAt = now;
+    this.wasShooting = shooting;
     const activeIds = new Set(snapshot.state.balls.map((ball) => ball.id));
     for (const [id, visual] of this.balls) {
       if (!activeIds.has(id)) visual.mesh.visible = false;
@@ -351,10 +356,14 @@ export class TableRenderer {
 
   private updateAim(cuePosition: Vec2): void {
     const state = this.snapshot?.state;
-    const show = this.renderState.canAim && Boolean(cueBallVisible(state?.balls ?? [])) && state?.phase !== "shooting" && state?.phase !== "paused" && state?.phase !== "gameOver";
+    const shooting = state?.phase === "shooting";
+    const strikeElapsed = shooting ? performance.now() - this.strikeAt : Number.POSITIVE_INFINITY;
+    // 出杆瞬间保留约 180ms 的击打动画，随后隐藏球杆，避免"凭空消失"。
+    const striking = shooting && strikeElapsed < 180;
+    const show = Boolean(this.renderState.canAim && cueBallVisible(state?.balls ?? []) && state?.phase !== "shooting" && state?.phase !== "paused" && state?.phase !== "gameOver") || striking;
     this.cue.visible = show;
-    this.aimLine.visible = show;
-    this.targetRing.visible = show;
+    this.aimLine.visible = show && !striking;
+    this.targetRing.visible = show && !striking;
     this.ghostCue.visible = Boolean(this.renderState.cueBallPosition && state?.phase === "ballInHand");
     if (this.renderState.cueBallPosition) {
       this.ghostCue.position.set(this.renderState.cueBallPosition.x, BALL_RADIUS, this.renderState.cueBallPosition.y);
@@ -362,10 +371,12 @@ export class TableRenderer {
     if (!show) return;
 
     const direction = new THREE.Vector3(Math.cos(this.renderState.angle), 0, Math.sin(this.renderState.angle));
-    const pullBack = this.renderState.power * 0.26;
+    // 蓄力时球杆后拉；击球瞬间沿击球方向快速前送。
+    const pullBack = striking ? -0.08 * (1 - strikeElapsed / 180) : this.renderState.power * 0.26;
     this.cue.position.set(cuePosition.x, BALL_RADIUS * 1.04, cuePosition.y).addScaledVector(direction, -(BALL_RADIUS + 0.018 + pullBack));
     this.cue.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
 
+    if (striking) return;
     const hitDistance = this.calculateAimDistance(cuePosition, this.renderState.angle);
     const start = new THREE.Vector3(cuePosition.x, 0.006, cuePosition.y);
     const end = start.clone().addScaledVector(direction, hitDistance);
