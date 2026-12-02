@@ -16,6 +16,9 @@ export class CameraController {
   private aspect = 1;
   private raycaster = new THREE.Raycaster();
   private tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private aimLocked = false;
+  private lockedPosition = new THREE.Vector3();
+  private lockedTarget = new THREE.Vector3();
   onModeChange: ((mode: CameraMode) => void) | null = null;
 
   constructor(readonly camera: THREE.PerspectiveCamera, private readonly element: HTMLElement) {
@@ -42,6 +45,21 @@ export class CameraController {
     this.angle = angle;
   }
 
+  /**
+   * 瞄准拖动期间锁定相机。若不锁定，"角度→相机移动→射线拾取结果变化→角度跳变"
+   * 会形成反馈环，导致视角乱转。
+   */
+  lockAim(): void {
+    if (this.aimLocked) return;
+    this.aimLocked = true;
+    this.lockedPosition.copy(this.camera.position);
+    this.lockedTarget.copy(this.lookTarget);
+  }
+
+  unlockAim(): void {
+    this.aimLocked = false;
+  }
+
   resize(width: number, height: number): void {
     this.aspect = Math.max(0.25, width / Math.max(1, height));
     this.camera.aspect = this.aspect;
@@ -59,7 +77,11 @@ export class CameraController {
   }
 
   update(smoothing = 1): void {
-    if (this.mode === "aim") {
+    if (this.aimLocked) {
+      // 拖动瞄准期间保持相机静止，避免射线拾取与相机跟随互相干扰。
+      this.desiredPosition.copy(this.lockedPosition);
+      this.desiredTarget.copy(this.lockedTarget);
+    } else if (this.mode === "aim") {
       const direction = new THREE.Vector3(Math.cos(this.angle), 0, Math.sin(this.angle));
       const portrait = this.aspect < 0.9;
       const distance = portrait ? 1.48 : 1.08;

@@ -10,6 +10,8 @@ interface GestureCallbacks {
   onZoom: (delta: number) => void;
   toTablePoint: (x: number, y: number) => Vec2 | null;
   onMultiTouch: () => void;
+  onAimStart?: () => void;
+  onAimEnd?: () => void;
 }
 
 export class GestureStateMachine {
@@ -34,6 +36,7 @@ export class GestureStateMachine {
       this.gesture = "orbit";
     } else if (event.button === 0) {
       this.gesture = ballInHand ? "cue" : "aim";
+      if (this.gesture === "aim") this.callbacks.onAimStart?.();
       this.movePoint(event, this.gesture);
     }
   }
@@ -59,16 +62,20 @@ export class GestureStateMachine {
   }
 
   up(event: PointerEvent): void {
+    const wasAim = this.gesture === "aim";
     this.pointers.delete(event.pointerId);
     if (this.pointers.size === 0) this.gesture = "idle";
     else if (this.gesture === "pinch") this.gesture = "idle";
+    if (wasAim && this.gesture !== "aim") this.callbacks.onAimEnd?.();
   }
 
   cancel(event?: PointerEvent): void {
+    const wasAim = this.gesture === "aim";
     if (event) this.pointers.delete(event.pointerId);
     else this.pointers.clear();
     this.gesture = "idle";
     this.pinchDistance = 0;
+    if (wasAim) this.callbacks.onAimEnd?.();
   }
 
   private movePoint(event: PointerEvent, gesture: "aim" | "cue"): void {

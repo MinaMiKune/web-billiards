@@ -35,7 +35,12 @@ export class InputController {
       onOrbit: (x, y) => camera.orbit(x, y),
       onZoom: (delta) => camera.zoom(delta),
       toTablePoint: (x, y) => camera.screenToTable(x, y),
-      onMultiTouch: () => this.cancelCharge()
+      onMultiTouch: () => {
+        this.cancelCharge();
+        camera.unlockAim();
+      },
+      onAimStart: () => camera.lockAim(),
+      onAimEnd: () => camera.unlockAim()
     });
     this.listen(canvas, "pointerdown", (event) => this.pointerDown(event as PointerEvent));
     this.listen(canvas, "pointermove", (event) => this.pointerMove(event as PointerEvent));
