@@ -13,7 +13,7 @@ interface GameOverOverlayProps {
 const endReasons: Record<MatchResult["endReason"], string> = {
   eightPotted: "合法击入 8 号球",
   earlyEight: "提前击入 8 号球",
-  eightWrongPocket: "8 号球进入错误袋口",
+  eightWrongPocket: "8 号球进入袋口",
   eightWithFoul: "击打 8 号球时犯规",
   resign: "一方认输",
   disconnect: "连接中断",

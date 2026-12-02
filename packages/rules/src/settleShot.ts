@@ -142,8 +142,6 @@ export function settleShot(
       endMatch(next, opponent, "earlyEight", now);
     } else if (foul) {
       endMatch(next, opponent, "eightWithFoul", now);
-    } else if (!context.calledPocket || pocketedEight.pocket !== context.calledPocket) {
-      endMatch(next, opponent, "eightWrongPocket", now);
     } else {
       endMatch(next, shooter, "eightPotted", now);
     }

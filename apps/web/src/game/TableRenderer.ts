@@ -2,7 +2,6 @@ import * as THREE from "three";
 import {
   BALL_RADIUS,
   POCKETS,
-  POCKET_RADIUS,
   TABLE_LENGTH,
   TABLE_WIDTH,
   type GameSnapshot,
@@ -43,7 +42,6 @@ export class TableRenderer {
   private readonly aimLine: THREE.Line;
   private readonly targetRing: THREE.Mesh;
   private readonly ghostCue: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
-  private readonly selectedPocket: THREE.Mesh;
   private readonly mainLight: THREE.DirectionalLight;
   private snapshot: GameSnapshot | null = null;
   private renderState: TableRenderState = { angle: 0, power: 0, canAim: false };
@@ -113,13 +111,6 @@ export class TableRenderer {
     this.targetRing.rotation.x = -Math.PI / 2;
     this.targetRing.renderOrder = 5;
     this.scene.add(this.targetRing);
-    this.selectedPocket = new THREE.Mesh(
-      new THREE.TorusGeometry(POCKET_RADIUS * 1.13, 0.006, 8, 40),
-      new THREE.MeshBasicMaterial({ color: "#ffd875", transparent: true, opacity: 0.95 })
-    );
-    this.selectedPocket.rotation.x = Math.PI / 2;
-    this.selectedPocket.visible = false;
-    this.scene.add(this.selectedPocket);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.container);
@@ -195,7 +186,6 @@ export class TableRenderer {
     this.cameraController.setAim(cuePosition, this.renderState.angle);
     this.cameraController.update(1 - Math.exp(-delta * 8));
     this.updateAim(cuePosition);
-    this.updatePocketSelection();
     this.renderer.render(this.scene, this.camera);
     this.monitorPerformance(delta);
   }
@@ -227,90 +217,155 @@ export class TableRenderer {
   }
 
   private buildClubTable(): void {
-    const clothMaterial = new THREE.MeshStandardMaterial({ map: this.assets.cloth, color: "#b8d7c8", roughness: 0.94, metalness: 0 });
-    const woodMaterial = new THREE.MeshStandardMaterial({ map: this.assets.wood, color: "#d4a57d", roughness: 0.38, metalness: 0.04 });
-    const cushionMaterial = new THREE.MeshStandardMaterial({ map: this.assets.cloth, color: "#82b09b", roughness: 0.86 });
-    const darkMaterial = new THREE.MeshStandardMaterial({ color: "#080b0a", roughness: 0.72 });
-    const brass = new THREE.MeshStandardMaterial({ color: "#c5a563", metalness: 0.72, roughness: 0.28 });
+    const L = TABLE_LENGTH;
+    const W = TABLE_WIDTH;
+    const halfL = L / 2;
+    const halfW = W / 2;
+    const bedY = 0;
+    const floorY = -0.76;
+    // WPA: 库边鼻线高为球径 63.5%；库边含胶宽 10–19cm；角袋口 4.5in，中袋口 5in。
+    const cushionNoseHeight = BALL_RADIUS * 2 * 0.635;
+    const cushionFaceWidth = 0.052;
+    const woodRailWidth = 0.105;
+    const railHeight = 0.088;
+    const cornerGap = 0.082;
+    const sideGap = 0.065;
+    const cornerPocketRadius = 0.066;
+    const sidePocketRadius = 0.058;
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 9), new THREE.MeshStandardMaterial({ color: "#111a17", roughness: 0.94 }));
+    const clothMaterial = new THREE.MeshStandardMaterial({ map: this.assets.cloth, color: "#b8d7c8", roughness: 0.94, metalness: 0 });
+    const cushionMaterial = new THREE.MeshStandardMaterial({ map: this.assets.cloth, color: "#7fb49d", roughness: 0.82, metalness: 0 });
+    const woodMaterial = new THREE.MeshStandardMaterial({ map: this.assets.wood, color: "#c8956c", roughness: 0.42, metalness: 0.03 });
+    const darkWoodMaterial = new THREE.MeshStandardMaterial({ map: this.assets.wood, color: "#6e4229", roughness: 0.52, metalness: 0.02 });
+    const metalMaterial = new THREE.MeshStandardMaterial({ color: "#c5a563", metalness: 0.75, roughness: 0.25 });
+    const pocketMaterial = new THREE.MeshStandardMaterial({ color: "#0d0f0e", roughness: 0.85, metalness: 0.05 });
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 11), new THREE.MeshStandardMaterial({ color: "#0f1714", roughness: 0.95 }));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.82;
+    floor.position.y = floorY;
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(TABLE_LENGTH + 0.3, 0.18, TABLE_WIDTH + 0.3), woodMaterial);
-    body.position.y = -0.11;
+    // 桌腿（含脚垫）
+    const legHeight = 0.52;
+    for (const x of [-1, 1]) {
+      for (const z of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.17, legHeight, 0.17), darkWoodMaterial);
+        leg.position.set(x * (halfL - 0.18), floorY + legHeight / 2, z * (halfW - 0.08));
+        leg.castShadow = true;
+        leg.receiveShadow = true;
+        this.scene.add(leg);
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.04, 0.21), darkWoodMaterial);
+        foot.position.set(x * (halfL - 0.18), floorY + 0.02, z * (halfW - 0.08));
+        this.scene.add(foot);
+      }
+    }
+
+    // 柜体 + 石板 + 台呢
+    const outerL = L + 2 * (cushionFaceWidth + woodRailWidth);
+    const outerW = W + 2 * (cushionFaceWidth + woodRailWidth);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(outerL - 0.02, 0.17, outerW - 0.02), darkWoodMaterial);
+    body.position.y = -0.01 - 0.085;
     body.castShadow = body.receiveShadow = true;
     this.scene.add(body);
-    const cloth = new THREE.Mesh(new THREE.BoxGeometry(TABLE_LENGTH, 0.032, TABLE_WIDTH), clothMaterial);
-    cloth.position.y = -0.016;
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(outerL + 0.01, 0.06, outerW + 0.01), woodMaterial);
+    apron.position.y = -0.03;
+    apron.castShadow = apron.receiveShadow = true;
+    this.scene.add(apron);
+    const slate = new THREE.Mesh(new THREE.BoxGeometry(L + 2 * cushionFaceWidth, 0.024, W + 2 * cushionFaceWidth), new THREE.MeshStandardMaterial({ color: "#2a2f2d", roughness: 0.8 }));
+    slate.position.y = -0.013;
+    slate.receiveShadow = true;
+    this.scene.add(slate);
+    const cloth = new THREE.Mesh(new THREE.BoxGeometry(L + 2 * cushionFaceWidth, 0.012, W + 2 * cushionFaceWidth), clothMaterial);
+    cloth.position.y = bedY - 0.0055;
     cloth.receiveShadow = true;
     this.scene.add(cloth);
 
-    const railHeight = 0.09;
-    const railWidth = 0.105;
-    for (const side of [-1, 1]) {
-      const longRail = new THREE.Mesh(new THREE.BoxGeometry(TABLE_LENGTH + 0.14, railHeight, railWidth), woodMaterial);
-      longRail.position.set(0, 0.025, side * (TABLE_WIDTH / 2 + railWidth / 2));
-      longRail.castShadow = longRail.receiveShadow = true;
-      this.scene.add(longRail);
-      const endRail = new THREE.Mesh(new THREE.BoxGeometry(railWidth, railHeight, TABLE_WIDTH + 0.14), woodMaterial);
-      endRail.position.set(side * (TABLE_LENGTH / 2 + railWidth / 2), 0.025, 0);
-      endRail.castShadow = endRail.receiveShadow = true;
-      this.scene.add(endRail);
-    }
-
-    const segmentLength = TABLE_LENGTH / 2 - POCKET_RADIUS * 1.25;
-    for (const zSide of [-1, 1]) {
-      for (const xSide of [-1, 1]) {
-        const cushion = new THREE.Mesh(new THREE.BoxGeometry(segmentLength, 0.055, 0.048), cushionMaterial);
-        cushion.position.set(xSide * (TABLE_LENGTH / 4 + POCKET_RADIUS * 0.28), 0.027, zSide * (TABLE_WIDTH / 2 - 0.012));
-        cushion.castShadow = true;
-        this.scene.add(cushion);
-      }
-    }
-    for (const xSide of [-1, 1]) {
-      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.055, TABLE_WIDTH - POCKET_RADIUS * 2.2), cushionMaterial);
-      cushion.position.set(xSide * (TABLE_LENGTH / 2 - 0.012), 0.027, 0);
-      cushion.castShadow = true;
+    // 六段库边：每长边两段（角袋与中袋之间）、每短边一段，袋口处留空避免穿模。
+    const buildLongRail = (zSide: number, xSide: number) => {
+      const start = xSide > 0 ? sideGap : -(halfL - cornerGap);
+      const end = xSide > 0 ? halfL - cornerGap : -sideGap;
+      const length = end - start;
+      const cx = (start + end) / 2;
+      const railZ = zSide * (halfW + cushionFaceWidth + woodRailWidth / 2);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(length, railHeight, woodRailWidth), woodMaterial);
+      rail.position.set(cx, railHeight / 2, railZ);
+      rail.castShadow = rail.receiveShadow = true;
+      this.scene.add(rail);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(length, 0.018, woodRailWidth + 0.02), darkWoodMaterial);
+      cap.position.set(cx, railHeight + 0.009, railZ);
+      cap.castShadow = true;
+      this.scene.add(cap);
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(length, cushionNoseHeight, cushionFaceWidth), cushionMaterial);
+      cushion.position.set(cx, cushionNoseHeight / 2, zSide * (halfW + cushionFaceWidth / 2));
+      cushion.castShadow = cushion.receiveShadow = true;
       this.scene.add(cushion);
-    }
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(length, cushionNoseHeight * 0.55, 0.012), cushionMaterial);
+      nose.position.set(cx, cushionNoseHeight * 0.72, zSide * (halfW - 0.004));
+      nose.castShadow = true;
+      this.scene.add(nose);
+    };
+    for (const zSide of [-1, 1]) for (const xSide of [-1, 1]) buildLongRail(zSide, xSide);
 
+    const buildShortRail = (xSide: number) => {
+      const start = -(halfW - cornerGap);
+      const end = halfW - cornerGap;
+      const length = end - start;
+      const railX = xSide * (halfL + cushionFaceWidth + woodRailWidth / 2);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(woodRailWidth, railHeight, length), woodMaterial);
+      rail.position.set(railX, railHeight / 2, 0);
+      rail.castShadow = rail.receiveShadow = true;
+      this.scene.add(rail);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(woodRailWidth + 0.02, 0.018, length), darkWoodMaterial);
+      cap.position.set(railX, railHeight + 0.009, 0);
+      cap.castShadow = true;
+      this.scene.add(cap);
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(cushionFaceWidth, cushionNoseHeight, length), cushionMaterial);
+      cushion.position.set(xSide * (halfL + cushionFaceWidth / 2), cushionNoseHeight / 2, 0);
+      cushion.castShadow = cushion.receiveShadow = true;
+      this.scene.add(cushion);
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.012, cushionNoseHeight * 0.55, length), cushionMaterial);
+      nose.position.set(xSide * (halfL - 0.004), cushionNoseHeight * 0.72, 0);
+      nose.castShadow = true;
+      this.scene.add(nose);
+    };
+    for (const xSide of [-1, 1]) buildShortRail(xSide);
+
+    // 六个球袋：袋口黄铜圈 + 深色袋斗，尺寸贴近 WPA 袋口规格
     for (const [id, position] of Object.entries(POCKETS) as [PocketId, Vec2][]) {
-      const pocket = new THREE.Mesh(new THREE.CylinderGeometry(POCKET_RADIUS, POCKET_RADIUS * 0.75, 0.105, 36), darkMaterial);
-      pocket.position.set(position.x, -0.035, position.y);
-      this.scene.add(pocket);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(POCKET_RADIUS * 0.98, 0.008, 8, 40), brass);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(position.x, 0.009, position.y);
-      this.pocketRings.set(id, ring);
-      this.scene.add(ring);
+      const isCorner = Math.abs(position.x) > 0.1;
+      const radius = isCorner ? cornerPocketRadius : sidePocketRadius;
+      const throat = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.82, 0.17, 28), pocketMaterial);
+      throat.position.set(position.x, -0.07, position.y);
+      this.scene.add(throat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.008, 0.007, 8, 36), metalMaterial);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(position.x, 0.006, position.y);
+      this.pocketRings.set(id, rim);
+      this.scene.add(rim);
+      const casting = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.017, 0.011, 8, 36), pocketMaterial);
+      casting.rotation.x = Math.PI / 2;
+      casting.position.set(position.x, -0.002, position.y);
+      this.scene.add(casting);
     }
 
-    for (const x of [-0.95, -0.64, -0.32, 0.32, 0.64, 0.95]) {
-      for (const side of [-1, 1]) {
-        const sight = new THREE.Mesh(new THREE.OctahedronGeometry(0.012, 0), brass);
-        sight.scale.y = 0.25;
-        sight.position.set(x, 0.073, side * (TABLE_WIDTH / 2 + 0.052));
-        this.scene.add(sight);
+    // 18 颗钻石点：每长边 6 颗、每短边 3 颗，间距 12.5 英寸
+    const diamondGeo = new THREE.OctahedronGeometry(0.011, 0);
+    const diamondY = railHeight + 0.021;
+    for (const x of [-0.9525, -0.635, -0.3175, 0.3175, 0.635, 0.9525]) {
+      for (const zSide of [-1, 1]) {
+        const d = new THREE.Mesh(diamondGeo, metalMaterial);
+        d.scale.y = 0.28;
+        d.position.set(x, diamondY, zSide * (halfW + cushionFaceWidth + woodRailWidth / 2));
+        this.scene.add(d);
       }
     }
-    for (const xSide of [-1, 1]) {
-      for (const z of [-0.32, 0, 0.32]) {
-        const sight = new THREE.Mesh(new THREE.OctahedronGeometry(0.012, 0), brass);
-        sight.scale.y = 0.25;
-        sight.position.set(xSide * (TABLE_LENGTH / 2 + 0.052), 0.073, z);
-        this.scene.add(sight);
-      }
-    }
-
-    for (const x of [-1, 1]) {
-      for (const z of [-1, 1]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.16), woodMaterial);
-        leg.position.set(x * (TABLE_LENGTH / 2 - 0.12), -0.48, z * (TABLE_WIDTH / 2 - 0.06));
-        leg.castShadow = true;
-        this.scene.add(leg);
+    for (const z of [-0.3175, 0, 0.3175]) {
+      for (const xSide of [-1, 1]) {
+        const d = new THREE.Mesh(diamondGeo, metalMaterial);
+        d.scale.y = 0.28;
+        d.position.set(xSide * (halfL + cushionFaceWidth + woodRailWidth / 2), diamondY, z);
+        this.scene.add(d);
       }
     }
   }
@@ -406,16 +461,6 @@ export class TableRenderer {
       distance = Math.min(distance, projection - Math.sqrt(Math.max(0, combined * combined - perpendicularSquared)));
     }
     return Math.max(BALL_RADIUS, distance);
-  }
-
-  private updatePocketSelection(): void {
-    const pocket = this.renderState.calledPocket;
-    this.selectedPocket.visible = Boolean(pocket && this.renderState.canAim);
-    if (pocket) {
-      const position = POCKETS[pocket];
-      this.selectedPocket.position.set(position.x, 0.025, position.y);
-      this.selectedPocket.rotation.z = performance.now() * 0.0005;
-    }
   }
 
   private setQuality(quality: RenderQuality): void {

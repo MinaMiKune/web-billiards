@@ -13,7 +13,7 @@ export const FOUL_TEXT: Record<FoulReason, string> = {
 export const END_TEXT: Record<EndReason, string> = {
   eightPotted: "合法打进8号球",
   earlyEight: "提前打进8号球",
-  eightWrongPocket: "8号球进入未指定的袋口",
+  eightWrongPocket: "8号球进入袋口",
   eightWithFoul: "打进8号球同时犯规",
   resign: "一方认输",
   disconnect: "一方断线",

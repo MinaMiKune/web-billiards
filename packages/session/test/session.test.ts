@@ -115,7 +115,7 @@ describe("AuthoritativeSession", () => {
     expect(session.state.balls[0].position.y).toBeCloseTo(position.y, 7);
   });
 
-  it("requires a called pocket on the 8", async () => {
+  it("allows shooting the 8 without a called pocket", async () => {
     const session = await create();
     const internals = session as unknown as { matchState: MatchState };
     internals.matchState.breakShot = false;
@@ -124,8 +124,8 @@ describe("AuthoritativeSession", () => {
     for (const ball of internals.matchState.balls) {
       if (ball.id >= 1 && ball.id <= 7) ball.pocketed = true;
     }
-    expect(session.dispatch("p1", { type: "shoot", angle: 0, power: 0.4 }).accepted).toBe(false);
-    expect(session.dispatch("p1", { type: "shoot", angle: 0, power: 0.4, calledPocket: "topLeft" }).accepted).toBe(true);
+    expect(session.dispatch("p1", { type: "shoot", angle: 0, power: 0.4 }).accepted).toBe(true);
+    expect(session.dispatch("p1", { type: "shoot", angle: 0, power: 0.4, calledPocket: "topLeft" }).accepted).toBe(false);
   });
 
   it("returns a validated-shape MatchResult on resignation", async () => {

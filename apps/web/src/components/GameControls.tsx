@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import { POCKET_LABELS, type BreakOption, type GamePhase, type PocketId } from "@billiards/domain";
+import type { BreakOption, GamePhase } from "@billiards/domain";
 import type { CameraMode } from "../game/CameraController";
 import type { QualityPreference, RenderQuality } from "../game/TableRenderer";
 
@@ -12,13 +12,10 @@ interface GameControlsProps {
   cameraMode: CameraMode;
   quality: RenderQuality;
   qualityPreference: QualityPreference;
-  needsCalledPocket: boolean;
-  calledPocket?: PocketId;
   cuePositionReady: boolean;
   showCueConfirm: boolean;
   breakOptions?: BreakOption[];
   chargeButtonRef: RefObject<HTMLButtonElement>;
-  onCalledPocket: (pocket: PocketId) => void;
   onConfirmCue: () => void;
   onCycleCamera: () => void;
   onQuality: (quality: QualityPreference) => void;
@@ -43,22 +40,6 @@ export function GameControls(props: GameControlsProps) {
           <div className="break-option-grid">
             {props.breakOptions.map((option) => (
               <button className="btn btn-small btn-outline" onClick={() => props.onBreakOption(option)}>{breakLabels[option]}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      {props.needsCalledPocket && props.phase === "aiming" && (
-        <div className="pocket-picker" role="group" aria-label="选择8号球目标袋">
-          <span className="control-eyebrow">击打 8 号球，请先选袋</span>
-          <div className="pocket-grid">
-            {(Object.keys(POCKET_LABELS) as PocketId[]).map((pocket) => (
-              <button
-                className={`pocket-choice ${props.calledPocket === pocket ? "selected" : ""}`}
-                aria-pressed={props.calledPocket === pocket}
-                onClick={() => props.onCalledPocket(pocket)}
-              >
-                {POCKET_LABELS[pocket]}
-              </button>
             ))}
           </div>
         </div>

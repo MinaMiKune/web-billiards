@@ -160,20 +160,19 @@ describe("wpa8-common-v1", () => {
     expect(result.winnerId).toBe("p2");
   });
 
-  it("checks the called pocket when legally on the 8", () => {
+  it("wins on a legal 8 in any pocket without calling it", () => {
     const wrongState = onEight();
     pocket(wrongState, 8, "bottomRight");
-    const wrongContext = context(wrongState, { wasOnEight: true, calledPocket: "topLeft" });
-    const wrong = settleShot(wrongState, wrongContext, events({
+    const wrong = settleShot(wrongState, context(wrongState, { wasOnEight: true }), events({
       firstContactBallId: 8,
       pocketed: [{ ballId: 8, pocket: "bottomRight" }]
     }));
-    expect(wrong.endReason).toBe("eightWrongPocket");
-    expect(wrong.winnerId).toBe("p2");
+    expect(wrong.endReason).toBe("eightPotted");
+    expect(wrong.winnerId).toBe("p1");
 
     const rightState = onEight();
     pocket(rightState, 8);
-    const right = settleShot(rightState, context(rightState, { wasOnEight: true, calledPocket: "topLeft" }), events({
+    const right = settleShot(rightState, context(rightState, { wasOnEight: true }), events({
       firstContactBallId: 8,
       pocketed: [{ ballId: 8, pocket: "topLeft" }]
     }));
@@ -181,11 +180,11 @@ describe("wpa8-common-v1", () => {
     expect(right.winnerId).toBe("p1");
   });
 
-  it("loses when the called 8 is pocketed together with a foul", () => {
+  it("loses when the 8 is pocketed together with a foul", () => {
     const match = onEight();
     pocket(match, 0);
     pocket(match, 8);
-    const result = settleShot(match, context(match, { wasOnEight: true, calledPocket: "topLeft" }), events({
+    const result = settleShot(match, context(match, { wasOnEight: true }), events({
       firstContactBallId: 8,
       pocketed: [{ ballId: 8, pocket: "topLeft" }, { ballId: 0, pocket: "topLeft" }]
     }));

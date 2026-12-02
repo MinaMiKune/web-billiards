@@ -116,9 +116,6 @@ export class AuthoritativeSession {
       return { accepted: false, reason: "Invalid called pocket" };
     }
     const playerIndex = this.matchState.currentPlayerIndex;
-    if (isOnEight(this.matchState, playerIndex) && !command.calledPocket) {
-      return { accepted: false, reason: "A called pocket is required on the 8 ball" };
-    }
 
     const context: ShotContext = {
       shooterId: playerId,

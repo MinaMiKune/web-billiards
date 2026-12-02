@@ -6,7 +6,6 @@ import {
   POCKET_RADIUS,
   TABLE_LENGTH,
   TABLE_WIDTH,
-  remainingInGroup,
   type BreakOption,
   type GameSnapshot,
   type PocketId,
@@ -44,7 +43,6 @@ export function GameTable({ snapshot, controllableIds, onShoot, onPlaceCueBall, 
   const [quality, setQuality] = useState<RenderQuality>("high");
   const [qualityPreference, setQualityPreference] = useState<QualityPreference>("auto");
   const [cuePosition, setCuePosition] = useState<Vec2>();
-  const [calledPocket, setCalledPocket] = useState<PocketId>();
   const [renderError, setRenderError] = useState("");
   cuePositionRef.current = cuePosition;
 
@@ -52,9 +50,7 @@ export function GameTable({ snapshot, controllableIds, onShoot, onPlaceCueBall, 
   const currentPlayer = state.players[state.currentPlayerIndex];
   const canControl = controllableIds.includes(currentPlayer.id) && !currentPlayer.isAI && currentPlayer.connected;
   const canAim = canControl && (state.phase === "aiming" || state.phase === "ballInHand");
-  const group = state.groups[state.currentPlayerIndex];
-  const needsCalledPocket = Boolean(group && remainingInGroup(state.balls, group) === 0);
-  const canShoot = canControl && state.phase === "aiming" && (!needsCalledPocket || Boolean(calledPocket));
+  const canShoot = canControl && state.phase === "aiming";
   const disabledReason = currentPlayer.isAI
     ? "AI 正在思考"
     : !canControl
@@ -63,17 +59,11 @@ export function GameTable({ snapshot, controllableIds, onShoot, onPlaceCueBall, 
         ? "等待球静止"
         : state.phase === "ballInHand"
           ? "请先确认自由球"
-          : needsCalledPocket && !calledPocket
-            ? "请先选择目标袋"
-            : "当前不可击球";
+          : "当前不可击球";
   const canAimRef = useRef(canAim);
   const canShootRef = useRef(canShoot);
-  const needsPocketRef = useRef(needsCalledPocket);
-  const calledPocketRef = useRef(calledPocket);
   canAimRef.current = canAim;
   canShootRef.current = canShoot;
-  needsPocketRef.current = needsCalledPocket;
-  calledPocketRef.current = calledPocket;
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -114,11 +104,7 @@ export function GameTable({ snapshot, controllableIds, onShoot, onPlaceCueBall, 
         },
         onShoot: (shotPower) => {
           if (!canShootRef.current) return;
-          if (needsPocketRef.current && !calledPocketRef.current) {
-            latestRef.current.onError("击打 8 号球前必须选择目标袋");
-            return;
-          }
-          latestRef.current.onShoot(angleRef.current, shotPower, calledPocketRef.current);
+          latestRef.current.onShoot(angleRef.current, shotPower);
           powerRef.current = 0;
           setPower(0);
         },
@@ -145,8 +131,7 @@ export function GameTable({ snapshot, controllableIds, onShoot, onPlaceCueBall, 
           angle: angleRef.current,
           power: currentPower,
           canAim: canAimRef.current,
-          cueBallPosition: cuePositionRef.current,
-          calledPocket: calledPocketRef.current
+          cueBallPosition: cuePositionRef.current
         });
         renderer.render(delta);
         animation = requestAnimationFrame(frame);
@@ -167,7 +152,6 @@ export function GameTable({ snapshot, controllableIds, onShoot, onPlaceCueBall, 
 
   useEffect(() => {
     inputRef.current?.cancelAll();
-    setCalledPocket(undefined);
     setCuePosition(undefined);
     cuePositionRef.current = undefined;
   }, [state.matchId, state.shotNumber, state.currentPlayerIndex]);
@@ -194,13 +178,10 @@ export function GameTable({ snapshot, controllableIds, onShoot, onPlaceCueBall, 
         cameraMode={cameraMode}
         quality={quality}
         qualityPreference={qualityPreference}
-        needsCalledPocket={needsCalledPocket}
-        calledPocket={calledPocket}
         cuePositionReady={Boolean(cuePosition)}
         showCueConfirm={canControl && state.phase === "ballInHand"}
         breakOptions={canControl ? state.pendingBreakOptions : undefined}
         chargeButtonRef={chargeButtonRef}
-        onCalledPocket={setCalledPocket}
         onConfirmCue={() => {
           if (cuePosition) onPlaceCueBall(cuePosition);
           setCuePosition(undefined);
