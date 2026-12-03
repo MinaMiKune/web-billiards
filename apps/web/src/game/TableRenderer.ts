@@ -26,6 +26,8 @@ interface BallVisual {
   mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
   shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   target: THREE.Vector3;
+  velocity: THREE.Vector2;
+  updatedAt: number;
   pocketed: boolean;
   pocketedAt: number;
 }
@@ -134,6 +136,8 @@ export class TableRenderer {
       const visual = this.balls.get(ball.id);
       if (!visual) continue;
       visual.target.set(ball.position.x, BALL_RADIUS, ball.position.y);
+      visual.velocity.set(ball.velocity.x, ball.velocity.y);
+      visual.updatedAt = now;
       if (visual.pocketed !== ball.pocketed) {
         visual.pocketed = ball.pocketed;
         visual.pocketedAt = now;
@@ -171,7 +175,11 @@ export class TableRenderer {
       }
       if (!visual.mesh.visible) continue;
       const previous = visual.mesh.position.clone();
-      visual.mesh.position.lerp(visual.target, blend);
+      // 按最近一次物理速度前推快照目标：减速过程会平滑呈现，而非"匀速追点然后突然停"。
+      const extrapolate = Math.min(0.08, Math.max(0, (now - visual.updatedAt) / 1000));
+      visual.mesh.position.x += (visual.target.x + visual.velocity.x * extrapolate - visual.mesh.position.x) * blend;
+      visual.mesh.position.z += (visual.target.z + visual.velocity.y * extrapolate - visual.mesh.position.z) * blend;
+      visual.mesh.position.y += (visual.target.y - visual.mesh.position.y) * blend;
       const dx = visual.mesh.position.x - previous.x;
       const dz = visual.mesh.position.z - previous.z;
       const distance = Math.hypot(dx, dz);
@@ -386,7 +394,7 @@ export class TableRenderer {
       shadow.rotation.x = -Math.PI / 2;
       shadow.visible = false;
       this.scene.add(shadow);
-      this.balls.set(id, { mesh, shadow, target: mesh.position.clone(), pocketed: false, pocketedAt: 0 });
+      this.balls.set(id, { mesh, shadow, target: mesh.position.clone(), velocity: new THREE.Vector2(), updatedAt: 0, pocketed: false, pocketedAt: 0 });
     }
   }
 

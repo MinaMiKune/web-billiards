@@ -3,6 +3,7 @@ import type { Collider, EventQueue, RigidBody, World } from "@dimforge/rapier2d-
 import {
   BALL_RADIUS,
   FIXED_DT,
+  TABLE_FRICTION_DECELERATION,
   type BallState,
   type PocketId,
   type ShotEvents,
@@ -69,8 +70,10 @@ export class RapierWorld {
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(ball.position.x, ball.position.y)
         .setLinvel(ball.velocity.x, ball.velocity.y)
-        .setLinearDamping(0.72)
-        .setAngularDamping(0.8)
+        // 只保留极弱空气阻尼；台面摩擦由恒定库仑减速单独施加，
+        // 否则黏性阻尼会让低速球几乎不减速、高速球又刹得太急。
+        .setLinearDamping(0.08)
+        .setAngularDamping(0.45)
         .setCcdEnabled(true)
         .setSoftCcdPrediction(BALL_RADIUS * 2)
         .setCanSleep(false)
@@ -105,6 +108,23 @@ export class RapierWorld {
     this.shotEvents = cloneShotEvents(events);
   }
 
+  private applyTableFriction(): void {
+    // 台呢近似库仑摩擦：减速度与当前速度无关，方向与速度相反。
+    // 这样滚动过程是稳定减速，而不是黏性阻尼那种"一直匀速、临停才卡住"。
+    const speedLoss = TABLE_FRICTION_DECELERATION * FIXED_DT;
+    for (const [id, body] of this.bodies) {
+      if (this.pocketed.has(id)) continue;
+      const velocity = body.linvel();
+      const speed = Math.hypot(velocity.x, velocity.y);
+      if (speed <= speedLoss) {
+        body.setLinvel({ x: 0, y: 0 }, true);
+        continue;
+      }
+      const scale = (speed - speedLoss) / speed;
+      body.setLinvel({ x: velocity.x * scale, y: velocity.y * scale }, true);
+    }
+  }
+
   step(): WorldStepResult {
     const previous = new Map<number, Vec2>();
     for (const [id, body] of this.bodies) {
@@ -115,6 +135,7 @@ export class RapierWorld {
     }
 
     this.world.step(this.eventQueue);
+    this.applyTableFriction();
     const collisions: PhysicsCollision[] = [];
     this.eventQueue.drainCollisionEvents((handle1, handle2, started) => {
       if (!started) return;

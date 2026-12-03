@@ -54,6 +54,29 @@ describe("billiards physics", () => {
     expect(physics.isShooting).toBe(false);
   });
 
+  it("rolls with constant table friction instead of viscous drag", async () => {
+    // 只留母球自由滚动，避免碰撞干扰：验证减速与速度无关、接近恒定。
+    const physics = await makePhysics([resting(0, -1.1, 0)]);
+    physics.shoot(0, 0.5);
+    const speedAt = (steps: number): number => {
+      for (let index = 0; index < steps; index += 1) physics.step();
+      const cue = physics.balls[0];
+      return Math.hypot(cue.velocity.x, cue.velocity.y);
+    };
+    const initial = speedAt(1);
+    const afterFirstWindow = speedAt(24);
+    const afterSecondWindow = speedAt(24);
+    expect(initial).toBeGreaterThan(2);
+    const firstDrop = initial - afterFirstWindow;
+    const secondDrop = afterFirstWindow - afterSecondWindow;
+    // 恒定摩擦：两段等长时间内的速度损失应接近；黏性阻尼则第二段会明显更小。
+    expect(firstDrop).toBeGreaterThan(0);
+    expect(Math.abs(firstDrop - secondDrop)).toBeLessThan(firstDrop * 0.3);
+    // 确实有可感知的减速，而不是"几乎匀速然后突然停住"。
+    expect(afterSecondWindow).toBeLessThan(initial * 0.85);
+    expect(afterSecondWindow).toBeGreaterThan(initial * 0.5);
+  });
+
   it("rebounds from a cushion without tunnelling", async () => {
     const physics = await makePhysics([resting(0, 0.45, 0.25)]);
     physics.shoot(Math.PI / 2, 0.42);

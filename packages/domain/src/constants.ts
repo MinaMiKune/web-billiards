@@ -11,6 +11,8 @@ export const MAX_SHOT_SPEED = 7.5;
 export const STOP_SPEED = 0.018;
 export const STOP_TICKS = 24;
 export const MAX_SHOT_SECONDS = 35;
+/** 台呢库仑摩擦：与速度无关的恒定减速（m/s²），让滚动过程稳定变慢。 */
+export const TABLE_FRICTION_DECELERATION = 1.35;
 export const PHYSICS_SCALE = 100;
 export const PROTOCOL_VERSION = 1 as const;
 export const RULESET_ID = "wpa8-common-v1" as const;
